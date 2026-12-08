@@ -14,6 +14,7 @@ import {
   Gift,
   MessageCircle,
 } from "lucide-react";
+import ChristmasWreath from "./ChristmasWreath";
 
 const spaLinks = [
   { href: "/spa", label: "Spa Overview" },
@@ -101,7 +102,7 @@ export default function Navbar() {
         }`}
       >
         <div className="flex items-center justify-between gap-3 px-4 py-2.5 sm:px-5">
-          <Link href="/" className="flex shrink-0 items-center" aria-label="MaMoyo home">
+          <Link href="/" className="relative flex shrink-0 items-center" aria-label="MaMoyo home">
             <Image
               src="/logo-mamoyo.png"
               alt="MaMoyo"
@@ -110,6 +111,7 @@ export default function Navbar() {
               priority
               className="h-10 w-auto sm:h-11"
             />
+            <ChristmasWreath />
           </Link>
 
           {/* Desktop nav */}
