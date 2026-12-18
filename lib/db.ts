@@ -11,6 +11,10 @@ export type BookingStatus = "Pending" | "Confirmed" | "Completed" | "Cancelled";
 export type Location = "Kabulonga" | "Twangale";
 
 export const LOCATIONS: Location[] = ["Kabulonga", "Twangale"];
+
+/** Points of sale on the till. Spa sells retail products; Bar sells bar stock. */
+export type Outlet = "Café" | "Bar" | "Spa";
+export const OUTLETS: Outlet[] = ["Café", "Bar", "Spa"];
 export type InvoiceStatus = "Draft" | "Sent" | "Paid" | "Overdue";
 export type PaymentMethod = "Card" | "Cash" | "Mobile Money" | "Bank Transfer";
 export type TransactionType = "Income" | "Expense";
@@ -316,6 +320,8 @@ export interface User {
   totpSecret?: string;
   /** True after enrollment is confirmed; false/undefined forces enrollment. */
   totpEnabled?: boolean;
+  /** POS outlets this user may sell from. Unset means every outlet. */
+  outlets?: Outlet[];
 }
 
 /**

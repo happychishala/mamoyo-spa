@@ -11,7 +11,7 @@ import {
   type Session,
   type PendingAuth,
 } from "./auth-token";
-import type { UserRole } from "./db";
+import { OUTLETS, type Outlet, type UserRole } from "./db";
 import { getAllowedModules } from "./permissions";
 import { readDb } from "./db";
 
@@ -51,6 +51,17 @@ export async function requireAdmin(): Promise<Session> {
     throw new Error("Unauthorized: sign in to the back office to do this.");
   }
   return session;
+}
+
+/** POS outlets the signed-in user may sell from (empty when signed out). Users
+ *  without an assignment get every outlet, except the Cafe Supervisor role,
+ *  which keeps its original Café + Bar default. */
+export async function getOutlets(): Promise<Outlet[]> {
+  const session = await getSession();
+  if (!session) return [];
+  if (session.username === "admin") return OUTLETS;
+  const user = (await readDb()).users.find((u) => u.username === session.username);
+  return user?.outlets ?? (session.role === "Cafe Supervisor" ? ["Café", "Bar"] : OUTLETS);
 }
 
 /** Guard for actions restricted to specific roles. */

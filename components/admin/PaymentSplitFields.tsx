@@ -44,41 +44,29 @@ export default function PaymentSplitFields({
     "w-full rounded-xl border border-mist-200 bg-white px-3 py-2.5 text-sm text-mist-950 outline-none transition-colors duration-200 focus:border-mist-400";
 
   return (
-    <div className="rounded-2xl border border-mist-200 bg-mist-50 p-4">
-      <div className="flex items-center justify-between gap-3">
-        <span className="text-sm font-medium text-mist-800">Payment</span>
-        <button
-          type="button"
-          onClick={() => setSplit((s) => !s)}
-          className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors duration-200 ${
-            split
-              ? "border-mist-500 bg-mist-600 text-white"
-              : "border-mist-300 bg-white text-mist-700 hover:border-mist-400"
-          }`}
-        >
-          <SplitSquareHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
-          {split ? "Splitting" : "Split payment"}
-        </button>
-      </div>
-
+    <div>
       {!split ? (
-        <label className="mt-3 block">
-          <span className="sr-only">Payment method</span>
-          <select
-            name="method"
-            value={single}
-            onChange={(e) => setSingle(e.target.value)}
-            className={inputCls}
-          >
-            {methods.map((m) => (
-              <option key={m} value={m}>
-                {m}
-              </option>
-            ))}
-          </select>
-        </label>
+        <div role="radiogroup" aria-label="Payment method" className="grid grid-cols-2 gap-2">
+          <input type="hidden" name="method" value={single} />
+          {methods.map((m) => (
+            <button
+              key={m}
+              type="button"
+              role="radio"
+              aria-checked={single === m}
+              onClick={() => setSingle(m)}
+              className={`rounded-lg border px-3 py-3 text-sm font-medium transition-colors duration-150 ${
+                single === m
+                  ? "border-mist-500 bg-mist-50 text-mist-800 ring-1 ring-mist-500"
+                  : "border-mist-200 bg-white text-mist-900 hover:border-mist-400"
+              }`}
+            >
+              {m}
+            </button>
+          ))}
+        </div>
       ) : (
-        <div className="mt-3 space-y-2.5">
+        <div className="space-y-2.5">
           {rows.map((row, i) => (
             <div key={i} className="flex items-center gap-2">
               <select
@@ -134,6 +122,15 @@ export default function PaymentSplitFields({
           </div>
         </div>
       )}
+      <button
+        type="button"
+        onClick={() => setSplit((s) => !s)}
+        aria-expanded={split}
+        className="mt-3 inline-flex items-center gap-1.5 text-sm text-mist-700 transition-colors duration-150 hover:text-mist-950"
+      >
+        <SplitSquareHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
+        {split ? "Pay with one method" : "Split payment"}
+      </button>
     </div>
   );
 }

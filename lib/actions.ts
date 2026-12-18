@@ -49,6 +49,8 @@ import {
   type Recipe,
   type RecipeIngredient,
   type WorkShift,
+  type Outlet,
+  OUTLETS,
 } from "./db";
 import { savePop } from "./pop-store";
 import { docAttachment } from "./pdf/render";
@@ -69,7 +71,7 @@ import {
 } from "./notify";
 import { generateCode, expiryFrom, GIFT_EXPERIENCES, GIFT_MIN_CUSTOM, giftValueLabel, isRedeemable } from "./gift-cards";
 import { formatDate, formatMoney, todayISO, addDaysISO } from "./format";
-import { requireAdmin, requireRole, requireModule } from "./auth";
+import { requireAdmin, requireRole, requireModule, getOutlets } from "./auth";
 import { hashPassword, passwordHashMatches } from "./auth-token";
 import { syncStayToChannels } from "./channel-manager";
 import { normalizeRoleName } from "./permissions";
@@ -586,6 +588,20 @@ export async function updateChannelIntegrationSetting(formData: FormData): Promi
 
 // ---- Open customer tabs (bar/café running bills) ----
 
+/** The till outlet a line sells from: stock by its inventory category (Bar,
+ *  else Spa), anything without a stock id is a café menu item. */
+function outletOf(db: DB, itemId?: string): Outlet {
+  if (!itemId) return "Café";
+  return db.inventory.find((it) => it.id === itemId.replace(/^shot:/, ""))?.category === "Bar" ? "Bar" : "Spa";
+}
+
+/** Refuse a sale or bill line from an outlet the user isn't assigned to. */
+async function requireOutlets(db: DB, itemIds: (string | undefined)[]): Promise<void> {
+  const allowed = await getOutlets();
+  const blocked = itemIds.map((id) => outletOf(db, id)).find((o) => !allowed.includes(o));
+  if (blocked) throw new Error(`Unauthorized: you aren't assigned to the ${blocked} till.`);
+}
+
 function revalidatePos() {
   revalidatePath("/admin/pos");
 }
@@ -610,6 +626,45 @@ export async function openTab(formData: FormData): Promise<void> {
   revalidatePos();
 }
 
+/** Park the till's current order as an open bill (the "Hold" button). Lines
+ *  post parallel description/qty/unitPrice/itemId; an itemId of "shot:<id>"
+ *  is a shot poured from that stock item, and an empty one is a café item. */
+export async function holdOrder(formData: FormData): Promise<void> {
+  const actor = await requireAdmin();
+  const name = String(formData.get("customer") ?? "").trim() || "Walk-in";
+  const rawLocation = String(formData.get("location") ?? "Kabulonga") as Location;
+  const location = LOCATIONS.includes(rawLocation) ? rawLocation : "Kabulonga";
+  const qtys = formData.getAll("qty").map(Number);
+  const prices = formData.getAll("unitPrice").map(Number);
+  const ids = formData.getAll("itemId").map(String);
+  const items = formData
+    .getAll("description")
+    .map((d, i) => {
+      const raw = ids[i] ?? "";
+      return {
+        description: String(d).trim(),
+        qty: Math.max(1, Math.round(qtys[i] || 1)),
+        unitPrice: prices[i],
+        itemId: raw.replace(/^shot:/, "") || undefined,
+        shot: raw.startsWith("shot:") || undefined,
+      };
+    })
+    .filter((l) => l.description && l.unitPrice >= 0);
+  if (items.length === 0) return;
+  const db = await readDb();
+  await requireOutlets(db, items.map((l) => l.itemId));
+  db.openTabs.unshift({
+    id: crypto.randomUUID(),
+    name,
+    location,
+    items,
+    createdBy: actor.username,
+    createdAt: new Date().toISOString(),
+  });
+  await writeDb(db);
+  revalidatePos();
+}
+
 /** Add a line to a tab (merges with an identical existing line). */
 export async function addTabItem(formData: FormData): Promise<void> {
   await requireAdmin();
@@ -622,6 +677,7 @@ export async function addTabItem(formData: FormData): Promise<void> {
   if (!tabId || !description || !(unitPrice >= 0)) return;
 
   const db = await readDb();
+  await requireOutlets(db, [itemId]);
   const tab = db.openTabs.find((t) => t.id === tabId);
   if (!tab) return;
   const existing = tab.items.find(
@@ -737,6 +793,7 @@ export async function createCafeSale(formData: FormData): Promise<void> {
   const { payments, summary } = readPayments(formData, total);
 
   const db = await readDb();
+  await requireOutlets(db, [undefined]);
   const receipt = createCafeReceipt(db, items, customer, summary, location, payments);
   await writeDb(db);
   revalidatePath("/admin/receipts");
@@ -758,6 +815,7 @@ export async function createProductSale(formData: FormData): Promise<void> {
   const qtys = formData.getAll("qty").map((value) => Number(value));
 
   const db = await readDb();
+  await requireOutlets(db, ids);
 
   // A line is either a whole unit or, when the id is "shot:<itemId>", one or
   // more shots poured from that item's stock (deducts a fraction of a unit).
@@ -2036,6 +2094,20 @@ export async function addUser(
   await writeDb(db);
   revalidatePath("/admin/team");
   return { ok: true, message: `${name} can now sign in as "${username}" (${role}).` };
+}
+
+/** Assign the POS outlets (Café, Bar, Spa) a user may sell from. */
+export async function setUserOutlets(formData: FormData): Promise<void> {
+  await requireRole("Owner");
+  const id = String(formData.get("id") ?? "");
+  const picked = formData.getAll("outlet").map(String);
+  const db = await readDb();
+  const user = db.users.find((u) => u.id === id);
+  if (!user) return;
+  user.outlets = OUTLETS.filter((o) => picked.includes(o));
+  await writeDb(db);
+  revalidatePath("/admin/team");
+  revalidatePath("/admin/pos");
 }
 
 export async function setUserActive(formData: FormData): Promise<void> {

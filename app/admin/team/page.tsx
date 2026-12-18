@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import { UserCheck, UserX, ShieldAlert, ShieldCheck, KeyRound } from "lucide-react";
 import { readDb } from "@/lib/db";
 import { getSession } from "@/lib/auth";
-import { setTherapistStatus, setUserActive, resetUserTotp } from "@/lib/actions";
+import { setTherapistStatus, setUserActive, resetUserTotp, setUserOutlets } from "@/lib/actions";
+import { OUTLETS } from "@/lib/db";
 import { formatMoney } from "@/lib/format";
 import { PageHeader, Card } from "@/components/admin/ui";
 import { AddTherapistForm, AddUserForm } from "./TeamForms";
@@ -139,12 +140,13 @@ export default async function TeamPage({
               Staff see bookings, stays, reports and inventory. Managers also get invoices, receipts, finance and this team page. Owners manage users. Everyone sets up a free authenticator app on their first sign-in — use <span className="font-medium">Reset 2FA</span> if someone loses their phone. The root <span className="font-medium">admin</span> account uses the password in <code className="rounded bg-mist-100 px-1">.env.local</code>; if it's locked out of 2FA, set <code className="rounded bg-mist-100 px-1">RESET_ADMIN_2FA=1</code> and sign in to re-enroll.
             </p>
             <div className="mt-4 overflow-x-auto">
-              <table className="w-full min-w-[560px] text-left text-sm">
+              <table className="w-full min-w-[760px] text-left text-sm">
                 <thead>
                   <tr className="border-b border-mist-200 text-xs font-semibold uppercase tracking-wide text-mist-600">
                     <th className="pb-3 pr-4">Name</th>
                     <th className="pb-3 pr-4">Username</th>
                     <th className="pb-3 pr-4">Role</th>
+                    <th className="pb-3 pr-4">POS outlets</th>
                     <th className="pb-3 pr-4">Status</th>
                     <th className="pb-3 pr-4">2FA</th>
                     <th className="pb-3 text-right">Action</th>
@@ -156,6 +158,29 @@ export default async function TeamPage({
                       <td className="py-3.5 pr-4 font-medium text-mist-950">{u.name}</td>
                       <td className="py-3.5 pr-4 text-mist-800">{u.username}</td>
                       <td className="py-3.5 pr-4 text-mist-800">{u.role}</td>
+                      <td className="py-3.5 pr-4">
+                        <form action={setUserOutlets} className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+                          <input type="hidden" name="id" value={u.id} />
+                          {OUTLETS.map((o) => (
+                            <label key={o} className="inline-flex items-center gap-1.5 text-mist-800">
+                              <input
+                                type="checkbox"
+                                name="outlet"
+                                value={o}
+                                defaultChecked={(u.outlets ?? (u.role === "Cafe Supervisor" ? ["Café", "Bar"] : OUTLETS)).includes(o)}
+                                className="h-4 w-4 accent-mist-600"
+                              />
+                              {o}
+                            </label>
+                          ))}
+                          <button
+                            type="submit"
+                            className="rounded-full border border-mist-300 px-3 py-1 text-xs font-semibold text-mist-700 hover:border-mist-400 hover:bg-mist-50"
+                          >
+                            Save
+                          </button>
+                        </form>
+                      </td>
                       <td className="py-3.5 pr-4">
                         <span
                           className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium ${
@@ -224,7 +249,7 @@ export default async function TeamPage({
                   ))}
                   {db.users.length === 0 && (
                     <tr>
-                      <td colSpan={6} className="py-8 text-center text-mist-600">
+                      <td colSpan={7} className="py-8 text-center text-mist-600">
                         No extra users yet — only the root admin account.
                       </td>
                     </tr>
