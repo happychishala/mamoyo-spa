@@ -54,8 +54,9 @@ export default function BookingForm({
       {overlay}
       <form
         onSubmit={onSubmit}
-        className="rounded-2xl border border-mist-200 bg-white p-5 shadow-soft sm:p-10"
+        className="required-marks rounded-2xl border border-mist-200 bg-white p-5 shadow-soft sm:p-10"
       >
+        <p className="mb-5 text-sm text-mist-600"><span className="text-red-600" aria-hidden="true">*</span> Required</p>
       {/* grid-cols-1 + min-w-0: tracks may shrink below their content, so nothing widens the page. */}
       <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
         <fieldset className="min-w-0 sm:col-span-2">
@@ -92,7 +93,7 @@ export default function BookingForm({
 
         <div className="sm:col-span-2">
           <label className="mb-1.5 block text-sm font-medium text-mist-900">
-            Services &amp; products
+            Services &amp; products <span className="text-red-600" aria-hidden="true">*</span>
           </label>
           <BookingItemsPicker
             services={services}
@@ -125,6 +126,7 @@ export default function BookingForm({
             id="phone"
             name="phone"
             type="tel"
+            required
             autoComplete="tel"
             placeholder="+260 …"
             className={inputClasses}

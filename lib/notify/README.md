@@ -48,3 +48,14 @@ If MaMoyo goes ahead, the drop-in point is a `sendViaCloudApi` function beside
 `sendViaResend`, plus templates registered for the invoice and receipt cases.
 The message bodies in `messages.ts` are already channel-neutral (`text` for
 WhatsApp, `html` for email), so the copy would not need rewriting.
+
+## WhatsApp — automatic team alerts
+
+`whatsappAlert()` sends new bookings, stay requests and enquiries to the
+branch's MaMoyo number through CallMeBot (a free GET API, one key per number,
+activated by messaging the bot from that number). MaMoyo's numbers only
+receive, so they stay in the WhatsApp Business app. Configured on the
+Notifications page; off by default, and when off it sends and logs nothing.
+CallMeBot's free tier is meant for personal use, and alert text (guest name
+and phone) passes through it. To move to Meta's Cloud API later, replace the
+body of `whatsappAlert()` and its settings; the callers stay as they are.

@@ -55,8 +55,9 @@ export default function StayBookingForm({
   return (
     <form
       action={formAction}
-      className="rounded-2xl border border-mist-200 bg-white p-8 shadow-soft sm:p-10"
+      className="required-marks rounded-2xl border border-mist-200 bg-white p-8 shadow-soft sm:p-10"
     >
+      <p className="mb-5 text-sm text-mist-600"><span className="text-red-600" aria-hidden="true">*</span> Required</p>
       <div className="grid gap-5 sm:grid-cols-2">
         <div className="sm:col-span-2">
           <label htmlFor="suiteId" className="mb-1.5 block text-sm font-medium text-mist-900">
@@ -152,12 +153,13 @@ export default function StayBookingForm({
 
         <div>
           <label htmlFor="stay-phone" className="mb-1.5 block text-sm font-medium text-mist-900">
-            Phone <span className="font-normal text-mist-500">(optional)</span>
+            Phone / WhatsApp
           </label>
           <input
             id="stay-phone"
             name="phone"
             type="tel"
+            required
             autoComplete="tel"
             placeholder="+260 …"
             className={inputClasses}

@@ -53,6 +53,47 @@ export function branchPhone(location?: Location): string {
   return locationInfo[location ?? "Kabulonga"].phone;
 }
 
+/**
+ * WhatsApp the branch's MaMoyo number about a new booking, stay or enquiry
+ * through CallMeBot (https://www.callmebot.com). Silent when alerts are off,
+ * unless `force` (the test button). Never throws: the booking is already
+ * saved, so a failure is logged and returned instead.
+ */
+export async function whatsappAlert(
+  db: DB,
+  location: Location,
+  kind: NotificationKind,
+  reference: string,
+  vars: { what: string; details: string; guest: string; phone: string },
+  force = false
+): Promise<SendOutcome | null> {
+  const s = db.whatsappSettings;
+  if (!s?.enabled && !force) return null;
+  const twangale = location === "Twangale";
+  const to = (twangale ? s?.alertTwangale : s?.alertKabulonga) ?? "";
+  const key = (twangale ? s?.keyTwangale : s?.keyKabulonga) ?? "";
+  const subject = `New ${vars.what}`;
+  const log = (outcome: SendOutcome) => {
+    logNotification(db, { kind, channel: "whatsapp", recipient: to || "—", subject, reference, outcome });
+    return outcome;
+  };
+  if (!waDigits(to) || !key) {
+    return log({ status: "not-configured", detail: `Add the ${location} WhatsApp number and its CallMeBot API key.` });
+  }
+
+  const text = `*${subject}* · MaMoyo ${location}\n${vars.details}\nGuest: ${vars.guest}, ${vars.phone}`;
+  const url = `https://api.callmebot.com/whatsapp.php?phone=%2B${waDigits(to)}&text=${encodeURIComponent(text)}&apikey=${encodeURIComponent(key)}`;
+  try {
+    const res = await fetch(url, { signal: AbortSignal.timeout(10000) });
+    // CallMeBot answers with a short HTML page rather than JSON.
+    const reply = (await res.text()).replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+    if (res.ok && /queued|sent/i.test(reply)) return log({ status: "sent", detail: `WhatsApp alert sent to ${to}.` });
+    return log({ status: "failed", detail: `CallMeBot: ${reply.slice(0, 160) || `HTTP ${res.status}`}` });
+  } catch (err) {
+    return log({ status: "failed", detail: `CallMeBot: ${err instanceof Error ? err.message : "request failed"}` });
+  }
+}
+
 export type EmailAttachment = { filename: string; content: string }; // content = base64
 
 async function sendViaResend(
@@ -169,6 +210,13 @@ export async function alertBooking(booking: Booking): Promise<SendOutcome[]> {
       ? settings?.alertTwangale
       : settings?.alertKabulonga;
 
+  const wa = await whatsappAlert(db, booking.location ?? "Kabulonga", "booking-alert", booking.ref, {
+    what: `booking ${booking.ref}`,
+    details: `${booking.service}, ${booking.date} at ${booking.time}`,
+    guest: booking.customer,
+    phone: booking.phone || "no phone",
+  });
+
   const targets: { to: string; name?: string }[] = [];
 
   if (booking.therapist) {
@@ -191,10 +239,10 @@ export async function alertBooking(booking: Booking): Promise<SendOutcome[]> {
       },
     });
     await writeDb(db);
-    return [];
+    return wa ? [wa] : [];
   }
 
-  const outcomes: SendOutcome[] = [];
+  const outcomes: SendOutcome[] = wa ? [wa] : [];
   for (const t of targets) {
     outcomes.push(
       await sendEmail(db, t.to, bookingAlert(booking, t.name), {

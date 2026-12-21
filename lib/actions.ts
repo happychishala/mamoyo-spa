@@ -63,6 +63,7 @@ import {
   sendEmail,
   quotationMessage,
   logNotification,
+  whatsappAlert,
   invoiceMessage,
   receiptMessage,
   giftCardMessage,
@@ -321,6 +322,9 @@ function buildInvoiceItemsFromBooking(booking: Booking): InvoiceItem[] {
   return items;
 }
 
+/** A usable phone number: at least 9 digits once spaces and symbols are stripped. */
+const isPhone = (phone: string) => phone.replace(/\D/g, "").length >= 9;
+
 export async function createBooking(
   _prev: ActionResult | null,
   formData: FormData
@@ -339,8 +343,11 @@ export async function createBooking(
   const location = LOCATIONS.includes(rawLocation) ? rawLocation : "Kabulonga";
   const parsed = readBookingItems(formData);
 
-  if (!customer || !email || !parsed || !date || !time) {
-    return { ok: false, message: "Please fill in your name, email, at least one treatment or product, date and time." };
+  if (!customer || !email || !phone || !parsed || !date || !time) {
+    return { ok: false, message: "Please fill in your name, phone, email, at least one treatment or product, date and time." };
+  }
+  if (!isPhone(phone)) {
+    return { ok: false, message: "That phone number looks too short — please include the full number." };
   }
 
   const db = await readDb();
@@ -1602,8 +1609,11 @@ export async function createStayBooking(
   if (!suite) {
     return { ok: false, message: "Please choose one of our four studios." };
   }
-  if (!guest || !email || !checkIn || !checkOut) {
-    return { ok: false, message: "Please fill in your name, email and your check-in and check-out dates." };
+  if (!guest || !email || !phone || !checkIn || !checkOut) {
+    return { ok: false, message: "Please fill in your name, phone, email and your check-in and check-out dates." };
+  }
+  if (!isPhone(phone)) {
+    return { ok: false, message: "That phone number looks too short — please include the full number." };
   }
   if (checkIn < todayISO()) {
     return { ok: false, message: "Check-in can't be in the past — pick today or later." };
@@ -1662,6 +1672,13 @@ export async function createStayBooking(
   } catch {
     // sendEmail never throws; the stay must still save regardless.
   }
+  // The suites are at Kabulonga, so that branch's number gets the alert.
+  await whatsappAlert(db, "Kabulonga", "stay-alert", stay.ref, {
+    what: `stay request ${stay.ref}`,
+    details: `${suite.name}, ${checkIn} to ${checkOut}, ${guests} ${guests === 1 ? "guest" : "guests"}`,
+    guest,
+    phone,
+  });
   await writeDb(db);
   revalidatePath("/suites");
   revalidatePath("/admin/stays");
@@ -2423,8 +2440,11 @@ export async function createEnquiry(
   const location = String(formData.get("location") ?? "").trim();
   const message = String(formData.get("message") ?? "").trim();
 
-  if (!name || !email || !message) {
-    return { ok: false, message: "Please add your name, email and a short message so we can help." };
+  if (!name || !email || !phone || !message) {
+    return { ok: false, message: "Please add your name, phone, email and a short message so we can help." };
+  }
+  if (!isPhone(phone)) {
+    return { ok: false, message: "That phone number looks too short — please include the full number." };
   }
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
     return { ok: false, message: "That email address doesn't look right — please check it." };
@@ -2454,6 +2474,12 @@ export async function createEnquiry(
     createdAt: todayISO(),
   };
   db.enquiries.unshift(enquiry);
+  await whatsappAlert(db, location === "Twangale" ? "Twangale" : "Kabulonga", "enquiry-alert", enquiry.ref, {
+    what: `${type.toLowerCase()} enquiry ${enquiry.ref}`,
+    details: message,
+    guest: name,
+    phone,
+  });
   await writeDb(db);
   revalidatePath("/admin/enquiries");
   revalidatePath("/admin");
@@ -2564,6 +2590,43 @@ export async function updateEmailSettings(formData: FormData): Promise<ActionRes
   await writeDb(db);
   revalidatePath("/admin/notifications");
   return { ok: true, message: "Notification settings saved." };
+}
+
+export async function updateWhatsappSettings(formData: FormData): Promise<ActionResult> {
+  await requireRole("Owner", "Manager");
+  const db = await readDb();
+  const prev = db.whatsappSettings;
+  // A blank key means "keep the saved one" — the form never renders keys back.
+  const text = (name: string) => String(formData.get(name) ?? "").trim();
+  db.whatsappSettings = {
+    enabled: formData.get("enabled") === "on",
+    alertKabulonga: text("alertKabulonga"),
+    keyKabulonga: text("keyKabulonga") || prev?.keyKabulonga || "",
+    alertTwangale: text("alertTwangale"),
+    keyTwangale: text("keyTwangale") || prev?.keyTwangale || "",
+  };
+  await writeDb(db);
+  revalidatePath("/admin/notifications");
+  return { ok: true, message: "WhatsApp settings saved." };
+}
+
+export async function sendTestWhatsapp(formData: FormData): Promise<ActionResult> {
+  await requireRole("Owner", "Manager");
+  const location: Location = formData.get("location") === "Twangale" ? "Twangale" : "Kabulonga";
+  const db = await readDb();
+  const outcome = await whatsappAlert(
+    db,
+    location,
+    "booking-alert",
+    "TEST",
+    { what: "test alert", details: "This is a test from the MaMoyo back office.", guest: "MaMoyo team", phone: "-" },
+    true
+  );
+  await writeDb(db);
+  revalidatePath("/admin/notifications");
+  return outcome?.status === "sent"
+    ? { ok: true, message: `Test sent to the ${location} number. It can take a minute to arrive.` }
+    : { ok: false, message: outcome?.detail ?? "WhatsApp is not set up." };
 }
 
 export async function sendTestEmail(formData: FormData): Promise<ActionResult> {

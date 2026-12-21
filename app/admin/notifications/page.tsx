@@ -4,7 +4,7 @@ import { readDb } from "@/lib/db";
 import { getSession } from "@/lib/auth";
 import { locationInfo } from "@/lib/content";
 import { PageHeader, Card, NoAccess } from "@/components/admin/ui";
-import { EmailSettingsForm, TestEmailForm } from "./SettingsForm";
+import { EmailSettingsForm, TestEmailForm, WhatsappSettingsForm, TestWhatsappForm } from "./SettingsForm";
 import NotificationsTable from "./NotificationsTable";
 
 export const metadata: Metadata = { title: "Notifications" };
@@ -16,6 +16,7 @@ export default async function NotificationsPage() {
 
   const db = await readDb();
   const s = db.emailSettings;
+  const wa = db.whatsappSettings;
   const log = [...(db.notifications ?? [])].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   const sent = log.filter((n) => n.status === "sent").length;
   const failed = log.filter((n) => n.status === "failed").length;
@@ -93,11 +94,35 @@ export default async function NotificationsPage() {
           ))}
         </div>
 
-        <p className="mt-5 rounded-xl border border-amber-200 bg-amber-50/60 px-4 py-3 text-xs leading-relaxed text-amber-900">
-          Sending automatically, without a person pressing send, needs the WhatsApp Cloud API — a
-          Meta Business account, approved message templates, and a decision about whether these
-          numbers move onto the platform. Ask if you would like that scoped.
-        </p>
+        <div className="mt-6 border-t border-mist-100 pt-6">
+          <h3 className="font-serif text-lg font-semibold text-mist-950">Automatic alerts to the team</h3>
+          <p className="mt-1 text-sm leading-relaxed text-mist-700">Sent through CallMeBot. Set up each number once:</p>
+          <ol className="mt-2 mb-5 list-decimal space-y-1 pl-5 text-sm leading-relaxed text-mist-700">
+            <li>
+              On that branch&apos;s phone, open{" "}
+              <a href="https://www.callmebot.com/blog/free-api-whatsapp-messages/" target="_blank" rel="noopener" className="underline">
+                CallMeBot&apos;s WhatsApp page
+              </a>{" "}
+              and save the bot&apos;s number as a contact.
+            </li>
+            <li>
+              From the MaMoyo WhatsApp, send the bot: <code className="rounded bg-mist-100 px-1 text-xs">I allow callmebot to send me messages</code>
+            </li>
+            <li>Paste the API key it replies with below, save, and send a test.</li>
+          </ol>
+          <WhatsappSettingsForm
+            settings={{
+              enabled: wa?.enabled ?? false,
+              alertKabulonga: wa?.alertKabulonga ?? locationInfo.Kabulonga.phone,
+              alertTwangale: wa?.alertTwangale ?? locationInfo.Twangale.phone,
+              hasKeyKabulonga: Boolean(wa?.keyKabulonga),
+              hasKeyTwangale: Boolean(wa?.keyTwangale),
+            }}
+          />
+          <div className="mt-6 border-t border-mist-100 pt-6">
+            <TestWhatsappForm />
+          </div>
+        </div>
       </Card>
 
       {/* Nudge: therapists who cannot be alerted */}

@@ -411,4 +411,10 @@ body {
   html:has(dialog[open]) {
     overflow: hidden;
   }
+  /* Public forms: a red * after the label of every required field. Screen
+     readers already announce "required", so the mark has empty alt text. */
+  .required-marks label:has(+ :is(input, select, textarea):required)::after {
+    content: " *" / "";
+    color: var(--color-red-600);
+  }
 }

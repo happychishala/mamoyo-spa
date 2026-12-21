@@ -418,7 +418,7 @@ export interface Review {
 }
 
 export type NotificationChannel = "email" | "whatsapp";
-export type NotificationKind = "booking-alert" | "invoice" | "receipt" | "gift-card" | "quotation" | "confirmation";
+export type NotificationKind = "booking-alert" | "stay-alert" | "enquiry-alert" | "invoice" | "receipt" | "gift-card" | "quotation" | "confirmation";
 export type NotificationStatus = "sent" | "failed" | "not-configured" | "manual";
 
 /**
@@ -438,6 +438,16 @@ export interface EmailSettings {
   lastStatus: "idle" | "sent" | "failed";
   lastMessage: string;
   lastSentAt?: string;
+}
+
+/** Automatic WhatsApp alerts to the team through CallMeBot. Each MaMoyo
+ *  number activates CallMeBot once and gets its own API key. */
+export interface WhatsappSettings {
+  enabled: boolean;
+  alertKabulonga: string;
+  keyKabulonga: string;
+  alertTwangale: string;
+  keyTwangale: string;
 }
 
 /** A record of every notification attempt, so staff can see what went out. */
@@ -518,6 +528,7 @@ export interface DB {
   enquiries: Enquiry[];
   reviews: Review[];
   emailSettings: EmailSettings;
+  whatsappSettings?: WhatsappSettings;
   notifications: NotificationLog[];
   giftCards: GiftCard[];
   security: SecuritySettings;

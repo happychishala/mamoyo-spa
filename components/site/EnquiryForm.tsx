@@ -20,7 +20,6 @@ export default function EnquiryForm({
   submitLabel = "Send Enquiry",
   messageLabel = "How can we help?",
   messagePlaceholder = "Tell us a little about what you're looking for…",
-  showPhone = true,
   showLocation = true,
   extraFields = [],
   typeOptions,
@@ -29,7 +28,6 @@ export default function EnquiryForm({
   submitLabel?: string;
   messageLabel?: string;
   messagePlaceholder?: string;
-  showPhone?: boolean;
   showLocation?: boolean;
   extraFields?: ExtraField[];
   /** When set, the visitor chooses the enquiry type from this list. */
@@ -53,7 +51,8 @@ export default function EnquiryForm({
   }
 
   return (
-    <form action={formAction} className="rounded-2xl border border-mist-200 bg-white p-7 shadow-soft sm:p-8">
+    <form action={formAction} className="required-marks rounded-2xl border border-mist-200 bg-white p-7 shadow-soft sm:p-8">
+      <p className="mb-5 text-sm text-mist-600"><span className="text-red-600" aria-hidden="true">*</span> Required</p>
       {!typeOptions && <input type="hidden" name="type" value={type} />}
       <div className="grid gap-4 sm:grid-cols-2">
         {typeOptions && (
@@ -82,14 +81,12 @@ export default function EnquiryForm({
           </label>
           <input id="ef-email" name="email" type="email" required autoComplete="email" placeholder="you@example.com" className={inputClasses} />
         </div>
-        {showPhone && (
-          <div>
-            <label htmlFor="ef-phone" className="mb-1.5 block text-sm font-medium text-mist-900">
-              Phone / WhatsApp <span className="font-normal text-mist-500">(optional)</span>
-            </label>
-            <input id="ef-phone" name="phone" type="tel" autoComplete="tel" placeholder="+260 …" className={inputClasses} />
-          </div>
-        )}
+        <div>
+          <label htmlFor="ef-phone" className="mb-1.5 block text-sm font-medium text-mist-900">
+            Phone / WhatsApp
+          </label>
+          <input id="ef-phone" name="phone" type="tel" required autoComplete="tel" placeholder="+260 …" className={inputClasses} />
+        </div>
         {showLocation && (
           <div>
             <label htmlFor="ef-location" className="mb-1.5 block text-sm font-medium text-mist-900">
