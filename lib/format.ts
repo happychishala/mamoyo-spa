@@ -31,8 +31,11 @@ export function monthLabel(yyyyMm: string): string {
   });
 }
 
+/** Today's date (YYYY-MM-DD) in Lusaka, UTC+2 all year. The servers run on
+ *  UTC, so without the offset sales between midnight and 02:00 would carry
+ *  the previous day's date (and that day's VAT rate). */
 export function todayISO(): string {
-  return new Date().toISOString().slice(0, 10);
+  return new Date(Date.now() + 2 * 3600_000).toISOString().slice(0, 10);
 }
 
 export function addDaysISO(iso: string, days: number): string {

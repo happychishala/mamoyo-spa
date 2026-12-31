@@ -90,6 +90,9 @@ export interface Receipt {
    *  a short summary ("Split payment"). Single-method sales leave this empty. */
   payments?: PaymentSplit[];
   currency?: "USD"; // suite stays are billed in USD; absent means Kwacha
+  /** VAT tax point when it isn't the receipt date: the invoice's issue date
+   *  for a payment against an earlier invoice. Absent means `date`. */
+  taxDate?: string;
 }
 
 export interface Transaction {

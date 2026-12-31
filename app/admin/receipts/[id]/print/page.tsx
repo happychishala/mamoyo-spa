@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { readDb } from "@/lib/db";
 import { getSession } from "@/lib/auth";
 import { formatAmount, formatDate } from "@/lib/format";
-import { inclusiveVatBreakdown, VAT_RATE } from "@/lib/tax";
+import { inclusiveVatBreakdown, vatLabel } from "@/lib/tax";
 import { NoAccess } from "@/components/admin/ui";
 import { locationInfo, contactInfo } from "@/lib/content";
 import type { EposReceipt } from "@/lib/epos";
@@ -32,7 +32,7 @@ export default async function ReceiptPrintPage({
 
   const items = receipt.items ?? [];
   const itemsTotal = items.reduce((sum, i) => sum + i.qty * i.unitPrice, 0);
-  const receivedVat = inclusiveVatBreakdown(receipt.amount);
+  const receivedVat = inclusiveVatBreakdown(receipt.amount, receipt.taxDate ?? receipt.date);
   const m = (n: number) => formatAmount(n, receipt.currency);
 
   const isCafe = receipt.invoiceNumber.startsWith("POS-");
@@ -57,7 +57,7 @@ export default async function ReceiptPrintPage({
     })),
     subtotal: m(receivedVat.netAmount),
     vat: m(receivedVat.vatAmount),
-    vatRate: `${VAT_RATE * 100}%`,
+    vatRate: vatLabel(receivedVat.rate),
     total: m(receipt.amount),
     payments:
       receipt.payments && receipt.payments.length > 1
@@ -162,7 +162,7 @@ export default async function ReceiptPrintPage({
           </tr>
           <tr>
             <td colSpan={3} className="pt-2 pr-4 text-right text-sm text-mist-700">
-              VAT ({VAT_RATE * 100}% included)
+              VAT ({vatLabel(receivedVat.rate)} included)
             </td>
             <td className="pt-2 text-right text-sm font-medium text-mist-950">
               {m(receivedVat.vatAmount)}

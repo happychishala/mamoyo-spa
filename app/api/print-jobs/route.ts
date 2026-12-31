@@ -1,6 +1,6 @@
 import { readDb, writeDb } from "@/lib/db";
 import { locationInfo, contactInfo } from "@/lib/content";
-import { inclusiveVatBreakdown, VAT_RATE } from "@/lib/tax";
+import { inclusiveVatBreakdown, vatLabel } from "@/lib/tax";
 import { formatAmount } from "@/lib/format";
 
 /**
@@ -25,7 +25,7 @@ export async function GET(request: Request) {
       const r = db.receipts.find((x) => x.id === job.receiptId);
       if (!r) return null;
       const m = (n: number) => formatAmount(n, r.currency);
-      const vat = inclusiveVatBreakdown(r.amount);
+      const vat = inclusiveVatBreakdown(r.amount, r.taxDate ?? r.date);
       const branch = locationInfo[r.location ?? "Kabulonga"];
       const items = (r.items ?? []).map((it) => ({
         name: it.description,
@@ -47,7 +47,7 @@ export async function GET(request: Request) {
           items,
           subtotal: m(vat.netAmount),
           vat: m(vat.vatAmount),
-          vatRate: `${VAT_RATE * 100}%`,
+          vatRate: vatLabel(vat.rate),
           total: m(r.amount),
           payments:
             r.payments && r.payments.length > 1

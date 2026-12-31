@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { readDb, invoiceTotal, invoicePaid, invoiceBalance } from "@/lib/db";
 import { getSession } from "@/lib/auth";
 import { formatAmount, formatDate } from "@/lib/format";
-import { inclusiveVatBreakdown, VAT_RATE } from "@/lib/tax";
+import { inclusiveVatBreakdown, vatLabel } from "@/lib/tax";
 import { NoAccess } from "@/components/admin/ui";
 import PrintDocument from "@/components/admin/PrintDocument";
 
@@ -26,7 +26,7 @@ export default async function InvoicePrintPage({
   const total = invoiceTotal(invoice);
   const paid = invoicePaid(invoice);
   const balance = invoiceBalance(invoice);
-  const totalVat = inclusiveVatBreakdown(total);
+  const totalVat = inclusiveVatBreakdown(total, invoice.issueDate);
   const m = (n: number) => formatAmount(n, invoice.currency);
 
   return (
@@ -81,7 +81,7 @@ export default async function InvoicePrintPage({
           </tr>
           <tr>
             <td colSpan={3} className="pt-2 pr-4 text-right text-sm text-mist-700">
-              VAT ({VAT_RATE * 100}% included)
+              VAT ({vatLabel(totalVat.rate)} included)
             </td>
             <td className="pt-2 text-right text-sm font-medium text-mist-950">
               {m(totalVat.vatAmount)}

@@ -3,7 +3,7 @@ import { Calculator, CalendarDays, FileText, ReceiptText, Scale } from "lucide-r
 import { getSession } from "@/lib/auth";
 import { readDb } from "@/lib/db";
 import { formatDate, todayISO } from "@/lib/format";
-import { inclusiveVatBreakdown, VAT_RATE } from "@/lib/tax";
+import { inclusiveVatBreakdown, vatLabel } from "@/lib/tax";
 import { Card, NoAccess, PageHeader } from "@/components/admin/ui";
 import PrintButton from "@/components/admin/PrintButton";
 
@@ -42,19 +42,21 @@ export default async function TaxPage({
   const receipts = db.receipts
     .filter((receipt) => receipt.date.startsWith(month))
     .sort((a, b) => b.date.localeCompare(a.date) || b.number.localeCompare(a.number));
-  const grossSales = receipts.reduce((sum, receipt) => sum + receipt.amount, 0);
-  const totals = inclusiveVatBreakdown(grossSales);
+  // Each receipt's VAT at the rate in force on its own date, then summed, so
+  // a month that spans a rate change still adds up correctly.
+  const perReceipt = receipts.map((receipt) => inclusiveVatBreakdown(receipt.amount, receipt.taxDate ?? receipt.date));
+  const sum = (vs: typeof perReceipt) =>
+    vs.reduce(
+      (t, v) => ({ grossAmount: t.grossAmount + v.grossAmount, netAmount: t.netAmount + v.netAmount, vatAmount: t.vatAmount + v.vatAmount }),
+      { grossAmount: 0, netAmount: 0, vatAmount: 0 }
+    );
+  const totals = sum(perReceipt);
+  const monthRates = [...new Set(perReceipt.map((v) => vatLabel(v.rate)))];
   const dailyRows = [...new Set(receipts.map((receipt) => receipt.date))]
     .sort((a, b) => b.localeCompare(a))
     .map((date) => {
-      const dayGross = receipts
-        .filter((receipt) => receipt.date === date)
-        .reduce((sum, receipt) => sum + receipt.amount, 0);
-      return {
-        date,
-        receiptCount: receipts.filter((receipt) => receipt.date === date).length,
-        ...inclusiveVatBreakdown(dayGross),
-      };
+      const day = perReceipt.filter((_, i) => receipts[i].date === date);
+      return { date, receiptCount: day.length, ...sum(day) };
     });
 
   const summary = [
@@ -71,7 +73,7 @@ export default async function TaxPage({
       tone: "text-mist-950",
     },
     {
-      label: `Output VAT ${VAT_RATE * 100}%`,
+      label: `Output VAT ${monthRates.join(" / ") || vatLabel(inclusiveVatBreakdown(0, `${month}-01`).rate)}`,
       value: formatTaxMoney(totals.vatAmount),
       icon: Calculator,
       tone: "text-emerald-700",
@@ -234,7 +236,7 @@ export default async function TaxPage({
             </thead>
             <tbody className="divide-y divide-mist-100">
               {receipts.map((receipt) => {
-                const vat = inclusiveVatBreakdown(receipt.amount);
+                const vat = inclusiveVatBreakdown(receipt.amount, receipt.taxDate ?? receipt.date);
                 return (
                   <tr key={receipt.id}>
                     <td className="py-3.5 pr-4 whitespace-nowrap text-mist-800">
@@ -267,7 +269,7 @@ export default async function TaxPage({
         </div>
         <div className="mt-4 space-y-3 sm:hidden print:hidden">
           {receipts.map((receipt) => {
-            const vat = inclusiveVatBreakdown(receipt.amount);
+            const vat = inclusiveVatBreakdown(receipt.amount, receipt.taxDate ?? receipt.date);
             return (
               <div key={receipt.id} className="rounded-xl border border-mist-200 bg-white p-4">
                 <div className="flex items-start justify-between gap-3">

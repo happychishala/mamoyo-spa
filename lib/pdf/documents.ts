@@ -1,7 +1,7 @@
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
 import type { Invoice, Receipt, Quotation, GiftCard, Location } from "../db";
 import { invoiceTotal, invoicePaid, invoiceBalance } from "../db";
-import { inclusiveVatBreakdown, VAT_RATE } from "../tax";
+import { inclusiveVatBreakdown, vatLabel } from "../tax";
 import { formatMoney, formatAmount, formatDate } from "../format";
 import { locationInfo } from "../content";
 import { giftValueLabel } from "../gift-cards";
@@ -132,7 +132,7 @@ export function invoicePdf(invoice: Invoice): Promise<Uint8Array> {
   const total = invoiceTotal(invoice);
   const paid = invoicePaid(invoice);
   const balance = invoiceBalance(invoice);
-  const vat = inclusiveVatBreakdown(total);
+  const vat = inclusiveVatBreakdown(total, invoice.issueDate);
   const cur = invoice.currency;
   const m = (n: number) => formatAmount(n, cur);
   return financeDoc({
@@ -149,7 +149,7 @@ export function invoicePdf(invoice: Invoice): Promise<Uint8Array> {
     currency: cur,
     totals: [
       { label: "Subtotal excl. VAT", value: m(vat.netAmount) },
-      { label: `VAT (${VAT_RATE * 100}% incl.)`, value: m(vat.vatAmount) },
+      { label: `VAT (${vatLabel(vat.rate)} incl.)`, value: m(vat.vatAmount) },
       { label: "Total", value: m(total), strong: true, big: true },
       ...(paid > 0
         ? [
@@ -165,7 +165,7 @@ export function invoicePdf(invoice: Invoice): Promise<Uint8Array> {
 
 export function receiptPdf(receipt: Receipt): Promise<Uint8Array> {
   const items = receipt.items && receipt.items.length > 0 ? receipt.items : [{ description: `Payment — ${receipt.invoiceNumber}`, qty: 1, unitPrice: receipt.amount }];
-  const vat = inclusiveVatBreakdown(receipt.amount);
+  const vat = inclusiveVatBreakdown(receipt.amount, receipt.taxDate ?? receipt.date);
   const cur = receipt.currency;
   const m = (n: number) => formatAmount(n, cur);
   const paymentLine = receipt.payments && receipt.payments.length > 1
@@ -194,7 +194,7 @@ export function receiptPdf(receipt: Receipt): Promise<Uint8Array> {
 
 export function quotationPdf(q: Quotation): Promise<Uint8Array> {
   const total = q.items.reduce((s, i) => s + i.qty * i.unitPrice, 0);
-  const vat = inclusiveVatBreakdown(total);
+  const vat = inclusiveVatBreakdown(total, q.issueDate);
   return financeDoc({
     title: "Quotation",
     number: q.number,
@@ -208,7 +208,7 @@ export function quotationPdf(q: Quotation): Promise<Uint8Array> {
     items: q.items,
     totals: [
       { label: "Subtotal excl. VAT", value: formatMoney(vat.netAmount) },
-      { label: `VAT (${VAT_RATE * 100}% incl.)`, value: formatMoney(vat.vatAmount) },
+      { label: `VAT (${vatLabel(vat.rate)} incl.)`, value: formatMoney(vat.vatAmount) },
       { label: "Total", value: formatMoney(total), strong: true, big: true },
     ],
     note: `${q.notes ? san(q.notes) + "\n" : ""}This quotation is valid until ${formatDate(q.validUntil)}. Prices are held for the validity period and subject to availability.`,

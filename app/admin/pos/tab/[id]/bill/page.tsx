@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { readDb, type Receipt } from "@/lib/db";
 import { getSession } from "@/lib/auth";
 import { formatAmount, todayISO } from "@/lib/format";
-import { inclusiveVatBreakdown, VAT_RATE } from "@/lib/tax";
+import { inclusiveVatBreakdown, vatLabel } from "@/lib/tax";
 import { locationInfo, contactInfo } from "@/lib/content";
 import type { EposReceipt } from "@/lib/epos";
 import { NoAccess } from "@/components/admin/ui";
@@ -54,7 +54,7 @@ export default async function TabBillPage({ params }: { params: Promise<{ id: st
     items: tab.items.map((i) => ({ name: i.description, qty: i.qty, price: m(i.unitPrice), amount: m(i.qty * i.unitPrice) })),
     subtotal: m(vat.netAmount),
     vat: m(vat.vatAmount),
-    vatRate: `${VAT_RATE * 100}%`,
+    vatRate: vatLabel(vat.rate),
     total: m(total),
     payments: null,
     method: "",

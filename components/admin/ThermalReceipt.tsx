@@ -1,6 +1,6 @@
 import { contactInfo, locationInfo } from "@/lib/content";
 import { formatAmount, formatDate } from "@/lib/format";
-import { inclusiveVatBreakdown, VAT_RATE } from "@/lib/tax";
+import { inclusiveVatBreakdown, vatLabel } from "@/lib/tax";
 import type { Receipt } from "@/lib/db";
 
 /**
@@ -10,7 +10,7 @@ import type { Receipt } from "@/lib/db";
  */
 export default function ThermalReceipt({ receipt, cafe, isBill = false }: { receipt: Receipt; cafe: boolean; isBill?: boolean }) {
   const items = receipt.items ?? [];
-  const vat = inclusiveVatBreakdown(receipt.amount);
+  const vat = inclusiveVatBreakdown(receipt.amount, receipt.taxDate ?? receipt.date);
   const m = (n: number) => formatAmount(n, receipt.currency);
   const branch = locationInfo[receipt.location ?? "Kabulonga"];
 
@@ -60,7 +60,7 @@ export default function ThermalReceipt({ receipt, cafe, isBill = false }: { rece
 
       <div className="hr" />
       <div className="r"><span>Subtotal excl. VAT</span><span>{m(vat.netAmount)}</span></div>
-      <div className="r"><span>VAT ({VAT_RATE * 100}%)</span><span>{m(vat.vatAmount)}</span></div>
+      <div className="r"><span>VAT ({vatLabel(vat.rate)})</span><span>{m(vat.vatAmount)}</span></div>
       <div className="r b big"><span>TOTAL</span><span>{m(receipt.amount)}</span></div>
 
       <div className="hr" />

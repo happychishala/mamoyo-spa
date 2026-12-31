@@ -138,12 +138,13 @@ function applyInvoicePayment(
   }, 200);
   db.receipts.unshift({
     id: crypto.randomUUID(),
-    number: `RCT-${new Date().getFullYear()}-${String(maxRct + 1).padStart(4, "0")}`,
+    number: `RCT-${todayISO().slice(0, 4)}-${String(maxRct + 1).padStart(4, "0")}`,
     invoiceNumber: invoice.number,
     customer: invoice.customer,
     amount,
     method,
     date: todayISO(),
+    taxDate: invoice.issueDate < todayISO() ? invoice.issueDate : undefined,
     location: invoice.location ?? "Kabulonga",
     items: invoice.items,
     customerEmail: invoice.customerEmail,
@@ -161,7 +162,7 @@ function applyInvoicePayment(
 }
 
 function nextInvoiceNumber(db: DB): string {
-  const year = new Date().getFullYear();
+  const year = todayISO().slice(0, 4);
   const max = db.invoices.reduce((m, i) => {
     const n = Number(i.number.split("-").pop());
     return Number.isFinite(n) && n > m ? n : m;
@@ -170,7 +171,7 @@ function nextInvoiceNumber(db: DB): string {
 }
 
 function nextSaleRef(db: DB): string {
-  const year = new Date().getFullYear();
+  const year = todayISO().slice(0, 4);
   const max = db.receipts.reduce((m, r) => {
     const match = /^POS-\d{4}-(\d{4})$/.exec(r.invoiceNumber);
     const n = match ? Number(match[1]) : NaN;
@@ -180,7 +181,7 @@ function nextSaleRef(db: DB): string {
 }
 
 function nextProductRef(db: DB): string {
-  const year = new Date().getFullYear();
+  const year = todayISO().slice(0, 4);
   const max = db.receipts.reduce((m, r) => {
     const match = /^PRD-\d{4}-(\d{4})$/.exec(r.invoiceNumber);
     const n = match ? Number(match[1]) : NaN;
@@ -207,7 +208,7 @@ function createCounterReceipt(
   }, 200);
   const receipt: Receipt = {
     id: crypto.randomUUID(),
-    number: `RCT-${new Date().getFullYear()}-${String(maxRct + 1).padStart(4, "0")}`,
+    number: `RCT-${todayISO().slice(0, 4)}-${String(maxRct + 1).padStart(4, "0")}`,
     invoiceNumber: ref,
     customer: customer.trim() || "Walk-in customer",
     amount: total,
@@ -1067,7 +1068,7 @@ export async function deleteTip(formData: FormData): Promise<void> {
 // ---------- Quotations ----------
 
 function nextQuotationNumber(db: DB): string {
-  const year = new Date().getFullYear();
+  const year = todayISO().slice(0, 4);
   const max = (db.quotations ?? []).reduce((m, q) => {
     const n = Number(q.number.split("-").pop());
     return Number.isFinite(n) && n > m ? n : m;

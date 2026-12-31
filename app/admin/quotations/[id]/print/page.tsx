@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { readDb } from "@/lib/db";
 import { getSession } from "@/lib/auth";
 import { formatMoney, formatDate } from "@/lib/format";
-import { inclusiveVatBreakdown, VAT_RATE } from "@/lib/tax";
+import { inclusiveVatBreakdown, vatLabel } from "@/lib/tax";
 import { NoAccess } from "@/components/admin/ui";
 import PrintDocument from "@/components/admin/PrintDocument";
 
@@ -24,7 +24,7 @@ export default async function QuotationPrintPage({
   if (!quotation) notFound();
 
   const total = quotation.items.reduce((s, i) => s + i.qty * i.unitPrice, 0);
-  const vat = inclusiveVatBreakdown(total);
+  const vat = inclusiveVatBreakdown(total, quotation.issueDate);
 
   return (
     <PrintDocument backHref="/admin/quotations" backLabel="Back to quotations" location={quotation.location}>
@@ -68,7 +68,7 @@ export default async function QuotationPrintPage({
             <td className="pt-4 text-right font-medium text-mist-950">{formatMoney(vat.netAmount)}</td>
           </tr>
           <tr>
-            <td colSpan={3} className="pt-2 pr-4 text-right text-sm text-mist-700">VAT ({VAT_RATE * 100}% included)</td>
+            <td colSpan={3} className="pt-2 pr-4 text-right text-sm text-mist-700">VAT ({vatLabel(vat.rate)} included)</td>
             <td className="pt-2 text-right text-sm font-medium text-mist-950">{formatMoney(vat.vatAmount)}</td>
           </tr>
           <tr>
